@@ -1,0 +1,8 @@
+{
+  "$schema": "https://context7.com/schema/context7.json",
+  "projectTitle": ":package: Inventory Agent :robot:",
+  "description": "Intelligent Homebox inventory management agent for image ingestion and querying appliance specifications, manuals, and parts",
+  "folders": [
+    "appliances"
+  ]
+}
