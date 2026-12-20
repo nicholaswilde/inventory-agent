@@ -931,5 +931,56 @@ RED: Your cleaner has expired or the electrolyzing process did not properly comp
     assert any("Blue" in err["code"] or "Red" in err["code"] or "HALF RED" in err["code"].upper() for err in data["error_codes"])
 
 
+def test_extract_eufy_robovac_g30():
+    sample = """
+RoboVac
+G30 (T2250)
+G30 Edge (T2251)
+G30 Verge (T2252)
+G30 Hybrid (T2253)
+Owner's Manual
+T2250/T2251/T2252/T2253 51005003796 V02
+
+Use Your RoboVac with the eufy Clean App
+Specifications
+Input 19V 0.6A
+Battery Voltage 14.4 V
+Power Consumption 40 W
+Battery Type Li-ion 2600mAh
+Dust Collector Capacity: G30 (T2250) & G30 Edge (T2251) & G30 Verge (T2252): 600ml; G30 Hybrid (T2253): 450ml
+Water Tank: 130ml
+Cleaning Time: Max. 100 mins
+Charging Time: 300 - 360 min
+
+Voice Alert
+Error 1: Front bumper stuck.
+Error 2: Wheel stuck.
+Error S8: Path Tracking Sensor Error.
+"""
+    data = extract_appliance_data(sample)
+    assert data["manufacturer"] == "Eufy"
+    assert "Vacuum" in data["appliance_type"]
+    assert data["name"] == "RoboVac G30"
+    assert "T2251" in data["model_number"]
+    assert "T2250" in data["model_number"]
+    assert "51005003796 V02" in data["manual_number"]
+    assert "600 ml" in data["capacity"]
+    assert any("Unibody Filter" in acc for acc in data["accessories"])
+    assert any(err["code"] == "Error 1" for err in data["error_codes"])
+    assert any(err["code"] == "Error S8" for err in data["error_codes"])
+
+
+def test_download_or_copy_manual_url_encoded_local_path(tmp_path):
+    src = tmp_path / "RoboVac G30.pdf"
+    src.write_bytes(b"%PDF-1.4 dummy")
+    encoded = str(tmp_path / "RoboVac%20G30.pdf")
+    out_dir = tmp_path / "out"
+    copied = download_or_copy_manual(encoded, dest_dir=out_dir)
+    assert copied.exists()
+    assert copied.parent == out_dir
+    assert copied.name == "RoboVac G30.pdf"
+
+
+
 
 

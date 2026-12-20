@@ -148,7 +148,11 @@ def download_or_copy_manual(source: str, dest_dir: Path | str) -> Path:
     # Local file
     src_path = Path(source)
     if not src_path.exists():
-        raise FileNotFoundError(f"Local manual file not found: {source}")
+        unquoted = Path(urllib.parse.unquote(source))
+        if unquoted.exists():
+            src_path = unquoted
+        else:
+            raise FileNotFoundError(f"Local manual file not found: {source}")
     dest_file = dest_path_dir / src_path.name
     if src_path.resolve() != dest_file.resolve():
         shutil.copy2(src_path, dest_file)
@@ -280,6 +284,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
             data["manufacturer"] = "Honda"
         elif re.search(r"force\s+of\s+nature", text[:5000], re.IGNORECASE):
             data["manufacturer"] = "Force of Nature"
+        elif re.search(r"\brobovac\b", text[:5000], re.IGNORECASE):
+            data["manufacturer"] = "Eufy"
 
     # Appliance type detection
     for app_type in APPLIANCE_TYPES:
@@ -290,6 +296,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
 
     if re.search(r"\belectrolyzer\b", text[:3000], re.IGNORECASE) or "force of nature" in data["manufacturer"].lower():
         data["appliance_type"] = "Electrolyzer Appliance"
+    elif re.search(r"\brobovac\b", text[:3000], re.IGNORECASE):
+        data["appliance_type"] = "Robotic Vacuum Cleaner"
     elif re.search(r"\b(electric\s+patio\s+heater|patio\s+heater)\b", text[:3000], re.IGNORECASE):
         data["appliance_type"] = "Electric Patio Heater"
     elif re.search(r"\bair\s+fryer\b", text[:3000], re.IGNORECASE):
@@ -1122,6 +1130,134 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
                 "Spark Plugs: NGK PZFR5F-11 / Denso PKJ16CR-L11",
             ])
         data["name"] = "2000 Honda Accord Sedan (4-Door)"
+
+    if "Eufy" in data["manufacturer"] and re.search(r"\bRoboVac\s+G30\b", text[:5000], re.IGNORECASE):
+        data["name"] = "RoboVac G30"
+        data["model_number"] = "G30 (T2250) / G30 Edge (T2251) / G30 Verge (T2252) / G30 Hybrid (T2253)"
+        manual_match = re.search(r"\b(5100500\d+\s+V\d+)\b", text[:2000])
+        data["manual_number"] = manual_match.group(1) if manual_match else "51005003796 V02"
+        data["capacity"] = (
+            "Dust Collector: 600 ml (G30/G30 Edge/G30 Verge), 450 ml (G30 Hybrid); "
+            "Water Tank: 130 ml (G30 Hybrid); Battery: 14.4V Li-ion 2600mAh, 40W, "
+            "Max. 100 min cleaning (300-360 min charge, Input/Output 19V 0.6A)"
+        )
+        data["dimensions"] = "Not listed in manual (max climb height: 0.63 in / 16 mm; max rug pile: 1.02 in / 26 mm)"
+        data["weight"] = "Not listed in manual"
+        if not data["accessories"]:
+            data["accessories"].extend([
+                "Charging Base (Input/Output 19V 0.6A) & Power Adapter",
+                "Dust Collector (600 ml for T2250/T2251/T2252; 450 ml for T2253) — clean after each use",
+                "Unibody Filter — clean 1x/week (2x/week with pets); replace every 6 months or 50 rounds",
+                "Side Brush — clean 1x/month; replace every 3-6 months",
+                "Rolling Brush — clean 1x/week; replace every 6-12 months",
+                "Brush Guard — clean 1x/month; replace every 3-6 months",
+                "Swivel Wheel, Drop/Path Sensors & Charging Contact Pins — clean 1x/month (do not clean swivel wheel with water)",
+                "Cleaning Tool",
+                "Boundary Strip (supported on G30 Edge T2251, G30 Verge T2252, G30 Hybrid T2253)",
+                "Water Tank (130 ml), Washable Mopping Cloth & Waterproof Pad (G30 Hybrid T2253 only)",
+            ])
+        data["error_codes"] = [
+            {
+                "code": "Error 1",
+                "meaning": "Front bumper stuck.",
+                "action": "Tap bumper repeatedly to remove any dust; if not, move device to a new position and try again.",
+            },
+            {
+                "code": "Error 2",
+                "meaning": "Wheel stuck.",
+                "action": "Clear obstacles in surrounding area and check wheel for trapped dust; move device to a new position and try again.",
+            },
+            {
+                "code": "Error 4",
+                "meaning": "Rolling brush stuck.",
+                "action": "Remove rolling brush, roller joint, roller brush cover, and suction inlet to clean; reinstall and try again.",
+            },
+            {
+                "code": "Error 5",
+                "meaning": "Device trapped.",
+                "action": "Clear any obstacles in surrounding area and try again.",
+            },
+            {
+                "code": "Error 6",
+                "meaning": "Device trapped or suspended in air.",
+                "action": "Move device to a new position close to original position and try again; if still unable to start, clean edge sensor.",
+            },
+            {
+                "code": "Error 7",
+                "meaning": "Wheel suspended.",
+                "action": "Move device to a flat surface and a new position close to original position, then try again.",
+            },
+            {
+                "code": "Error 8",
+                "meaning": "Low battery; system will shut down.",
+                "action": "Charge device and try again.",
+            },
+            {
+                "code": "Error 9",
+                "meaning": "Magnetic Boundary Strip detected (G30 Edge T2251, G30 Verge T2252, G30 Hybrid T2253).",
+                "action": "Device is too close to a strong magnetic field or strip; move device to a different area and try again.",
+            },
+            {
+                "code": "Error 10",
+                "meaning": "Path Tracking Sensor needs cleaning.",
+                "action": "Clean dust blocking the path tracking sensor and try again.",
+            },
+            {
+                "code": "Error 21",
+                "meaning": "Charging Base blocked by surrounding obstacles.",
+                "action": "Clear any obstacles around Charging Base (1.6 ft / 0.5 m sides, 4.9 ft / 1.5 m front) and try again.",
+            },
+            {
+                "code": "Error S1",
+                "meaning": "Battery Error.",
+                "action": "Open battery compartment, check battery connection, and restart. Wait until battery temperature is 0°C-40°C / 32°F-104°F.",
+            },
+            {
+                "code": "Error S2",
+                "meaning": "Wheel Module Error.",
+                "action": "Check whether wheels are stuck or dust is trapped inside before restarting.",
+            },
+            {
+                "code": "Error S3",
+                "meaning": "Side Brush Error.",
+                "action": "Check whether side brush is stuck in an unknown object before restarting.",
+            },
+            {
+                "code": "Error S4",
+                "meaning": "Suction Fan Error.",
+                "action": "Check whether fan blades are stuck in an unknown object; clean dust collector and filter before restarting.",
+            },
+            {
+                "code": "Error S5",
+                "meaning": "Rolling Brush Error.",
+                "action": "Remove and clean roller brush, roller brush connection, roller brush cover, and suction inlet before restarting.",
+            },
+            {
+                "code": "Error S8",
+                "meaning": "Path Tracking Sensor Error.",
+                "action": "Check and clean path tracking sensor for unknown objects before restarting.",
+            },
+            {
+                "code": "LED: Solid Blue",
+                "meaning": "Standby, cleaning, paused, returning to Charging Base, or fully charged.",
+                "action": "Normal operation (dims after 10 min inactive off base or 1 min fully charged).",
+            },
+            {
+                "code": "LED: Solid Orange",
+                "meaning": "Standby or working in low battery status.",
+                "action": "Return RoboVac to Charging Base to recharge.",
+            },
+            {
+                "code": "LED: Flashing Red",
+                "meaning": "Error detected.",
+                "action": "Listen to Voice Alert prompt and resolve corresponding Error code.",
+            },
+            {
+                "code": "Wi-Fi LED: Flashing Blue",
+                "meaning": "Slowly flashing: waiting for connection; rapidly flashing: connecting to router.",
+                "action": "Connect via 2.4GHz (802.11b/g/n) network; 5GHz not supported. Hold Start/Pause + Spot 10s to reset Wi-Fi.",
+            },
+        ]
 
     # Appliance full name
     if not data.get("name") or data["name"] == "Appliance":
