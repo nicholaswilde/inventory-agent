@@ -30,10 +30,11 @@ KNOWN_MANUFACTURERS = [
     "Moen", "Kohler", "Delta", "Grohe", "Scotch", "3M", "Weber",
     "Roborock", "Dyson", "Eufy", "Broan", "Schlage", "Sunny Health & Fitness", "Sunny",
     "Star Patio", "ZACHVO", "Chefman", "Google Nest", "Nest", "Honda", "VEVOR",
-    "Force of Nature", "Haisito"
+    "Force of Nature", "Haisito", "OXO"
 ]
 
 APPLIANCE_TYPES = [
+    "Cookie Press",
     "Smart Balance Charger", "Balance Charger", "Smart Charger",
     "Electrolyzer Appliance", "Cleaner & Disinfectant Electrolyzer", "Electrolyzer",
     "Smoke and Carbon Monoxide Alarm", "Smoke and CO Alarm", "Smoke Alarm",
@@ -293,6 +294,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
             data["manufacturer"] = "Eufy"
         elif re.search(r"\bhaisito\b|\bhb6\b|lipo/li[il]o/life.*chk\s*time", text, re.IGNORECASE | re.DOTALL):
             data["manufacturer"] = "Haisito"
+        elif re.search(r"\boxo\b|www\.oxo\.com", text[:5000], re.IGNORECASE):
+            data["manufacturer"] = "OXO"
 
     # Appliance type detection
     for app_type in APPLIANCE_TYPES:
@@ -315,6 +318,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
         data["appliance_type"] = "Smoke and Carbon Monoxide Alarm"
     elif re.search(r"\bsedan\b", text[:3000], re.IGNORECASE):
         data["appliance_type"] = "Sedan"
+    elif re.search(r"\bcookie\s+press\b", text[:3000], re.IGNORECASE):
+        data["appliance_type"] = "Cookie Press"
 
     # Model detection
     model_match = re.search(
@@ -1355,6 +1360,50 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
                 "code": "CONTROL FAILURE",
                 "meaning": "The processor cannot control the feeding current.",
                 "action": "Stop using the charger and have it repaired or contact warranty support.",
+            },
+        ]
+
+    if "OXO" in data["manufacturer"] and re.search(r"\bcookie\s+press\b", text, re.IGNORECASE):
+        data["name"] = "OXO Good Grips Cookie Press"
+        data["appliance_type"] = "Cookie Press"
+        data["model_number"] = "Good Grips Cookie Press"
+        data["manual_number"] = "N/A (Instructions & Recipes, 4 pages)"
+        data["capacity"] = (
+            "Clear cylindrical dough body with 12 stainless steel cookie disks; "
+            "manual lever-action press (non-slip lever, contoured grip, quick-release button, non-slip base)"
+        )
+        data["dimensions"] = "Not listed in manual"
+        data["weight"] = "Not listed in manual"
+        if not data["accessories"]:
+            data["accessories"].extend([
+                "Clear Body (dishwasher safe)",
+                "Non-Slip Base (dishwasher safe)",
+                "12 Stainless Steel Cookie Disks (dishwasher safe): Snowflake, Wreath, Fleur-de-Lis, Heart, Tree, Bear, Buttercup, Sunflower, Leaf, Shell, Daisy, Butterfly",
+                "Disk Storage Case",
+                "Lever/Top, Contoured Grip, Quick-Release Button & Plunger Knob (hand wash only)",
+                "Additional seasonal disk sets available at www.oxo.com",
+                "Operation: (1) Twist off base & insert disk -> (2) Hold quick-release button & pull plunger up, twist off top -> (3) Fill with soft room-temp dough & reattach top -> (4) Prime lever until dough presses evenly, wipe excess -> (5) Press flat on cold/room-temp ungreased baking sheet, pump once per cookie",
+            ])
+        data["error_codes"] = [
+            {
+                "code": "Dough Won't Stick",
+                "meaning": "Baking sheet is greased or warm.",
+                "action": "Use a cold or room-temperature ungreased baking sheet and wash the baking sheet between batches.",
+            },
+            {
+                "code": "Dough Won't Press / Deformed",
+                "meaning": "Dough is too cold/stiff or press was not primed.",
+                "action": "Use soft, room-temperature dough (not recommended with store-bought refrigerated dough); prime the lever a few times and wipe excess dough before pressing cookies.",
+            },
+            {
+                "code": "Uneven Cookie Release",
+                "meaning": "Press not held flat or lever pumped unevenly.",
+                "action": "Hold the Cookie Press flat against the ungreased baking sheet and pump the lever down once per cookie.",
+            },
+            {
+                "code": "Cleaning / Care",
+                "meaning": "Lever/top and plunger are not dishwasher safe.",
+                "action": "Hand wash lever/top and plunger only; clear body, non-slip base, and 12 stainless steel disks are dishwasher safe.",
             },
         ]
 

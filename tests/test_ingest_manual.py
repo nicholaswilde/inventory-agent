@@ -1106,6 +1106,41 @@ def test_create_homebox_entity_classifies_manual_attachment(tmp_path):
         mock_update.assert_not_called()
 
 
+def test_extract_oxo_cookie_press():
+    sample = """
+--- Page 1 ---
+Cookie Press
+Instructions & Recipes
+--- Page 2 ---
+Meet Your Cookie Press
+Plunger knob
+Non-slip lever
+Contoured grip
+Quick-release button
+Clear body
+Non-slip base
+12 Stainless Steel Disks
+Storage Case
+--- Page 4 ---
+Helpful Tips
+Use cold or room temperature ungreased baking sheet.
+Lever/top and plunger are hand wash only
+12 Stainless Steel Disks Included
+SNOWFLAKE WREATH FLEUR-DE-LIS HEART TREE BEAR
+BUTTERCUP SUNFLOWER LEAF SHELL DAISY BUTTERFLY
+Additional seasonal disk sets available at www.oxo.com
+"""
+    data = extract_appliance_data(sample)
+    assert data["manufacturer"] == "OXO"
+    assert data["appliance_type"] == "Cookie Press"
+    assert data["name"] == "OXO Good Grips Cookie Press"
+    assert data["model_number"] == "Good Grips Cookie Press"
+    assert "12 stainless steel" in data["capacity"].lower()
+    assert any("Snowflake" in acc for acc in data["accessories"])
+    assert any("hand wash only" in acc.lower() for acc in data["accessories"])
+    assert any("ungreased" in err["action"].lower() for err in data["error_codes"])
+
+
 
 
 
