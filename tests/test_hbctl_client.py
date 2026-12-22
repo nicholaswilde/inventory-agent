@@ -27,6 +27,7 @@ from scripts.hbctl_client import (
     list_maintenance,
     run_hbctl,
     search_items,
+    update_attachment,
     update_item,
     update_maintenance,
     upload_attachments,
@@ -572,3 +573,43 @@ def test_maintenance_helpers():
         assert isinstance(dry_deleted, dict)
         assert dry_deleted["method"] == "DELETE"
         assert mock_json.call_args[0][0] == ["maintenance", "delete", "--dry-run", "m1"]
+
+
+def test_update_attachment():
+    with patch("scripts.hbctl_client.hbctl_json") as mock_json:
+        mock_json.return_value = [{"method": "PUT", "url": "http://hb:7745/api/v1/entities/ent-1/attachments/att-1"}]
+        dry_res = update_attachment(
+            "ent-1",
+            "att-1",
+            title="Manual.pdf",
+            attachment_type="manual",
+            primary=False,
+            dry_run=True,
+        )
+        assert isinstance(dry_res, dict)
+        assert dry_res["method"] == "PUT"
+        assert mock_json.call_args[0][0] == [
+            "attachment",
+            "update",
+            "--title",
+            "Manual.pdf",
+            "--type",
+            "manual",
+            "--primary",
+            "false",
+            "--dry-run",
+            "ent-1",
+            "att-1",
+        ]
+
+        mock_json.return_value = {"id": "att-1", "type": "manual"}
+        res = update_attachment("ent-1", "att-1", attachment_type="manual")
+        assert res == {"id": "att-1", "type": "manual"}
+        assert mock_json.call_args[0][0] == [
+            "attachment",
+            "update",
+            "--type",
+            "manual",
+            "ent-1",
+            "att-1",
+        ]

@@ -408,6 +408,32 @@ def upload_attachments(
     return data if isinstance(data, list) else []
 
 
+def update_attachment(
+    entity_id: str,
+    attachment_id: str,
+    *,
+    title: str | None = None,
+    attachment_type: str | None = None,
+    primary: bool | None = None,
+    dry_run: bool = False,
+    hbctl_bin: str = "hbctl",
+) -> dict[str, Any]:
+    """Update attachment metadata (title, type, primary) via `hbctl attachment update`."""
+    args = ["attachment", "update"]
+    if title is not None:
+        args.extend(["--title", title])
+    if attachment_type is not None:
+        args.extend(["--type", attachment_type])
+    if primary is not None:
+        args.extend(["--primary", "true" if primary else "false"])
+    if dry_run:
+        args.append("--dry-run")
+    args.extend([entity_id, attachment_id])
+
+    data = hbctl_json(args, hbctl_bin=hbctl_bin)
+    return _unwrap_dry_run(data, dry_run)
+
+
 def download_attachments(
     entity_id: str | None = None,
     out_dir: Path | str = ".",

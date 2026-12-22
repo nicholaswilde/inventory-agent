@@ -1424,15 +1424,50 @@ def format_cheat_sheet(data: dict[str, Any]) -> str:
     return "\n".join(lines)
 
 
+def _truncate_homebox_field(value: str, max_len: int = 250) -> str:
+    """Trim text cleanly within Homebox description/custom-field limits."""
+    text = value.strip()
+    if len(text) <= max_len:
+        return text
+    return text[: max_len - 3].rstrip(" ,;.") + "..."
+
+
+def _classify_manual_attachment(
+    entity_id: str,
+    manual_name: str,
+    upsert_result: dict[str, Any],
+) -> None:
+    """Best-effort: mark the uploaded manual PDF attachment as type 'manual'."""
+    try:
+        attachments = upsert_result.get("attachments")
+        if not isinstance(attachments, list) or not attachments:
+            item = hbctl_client.get_item(entity_id)
+            attachments = item.get("attachments") or []
+        for att in attachments:
+            if not isinstance(att, dict):
+                continue
+            att_id = att.get("id")
+            title = str(att.get("title") or att.get("name") or "")
+            att_type = str(att.get("type") or "")
+            if att_id and title == manual_name and att_type != "manual":
+                hbctl_client.update_attachment(entity_id, str(att_id), attachment_type="manual")
+    except Exception:
+        pass
+
+
 def create_homebox_entity(data: dict[str, Any], manual_file: Path) -> str:
     """Create or attach manual to Homebox item via `hbctl item upsert`."""
     payload = {
         "name": data["name"],
-        "description": f"{data.get('capacity', '')} {data.get('appliance_type', '')}".strip(),
+        "description": _truncate_homebox_field(
+            f"{data.get('capacity', '')} {data.get('appliance_type', '')}"
+        ),
         "manufacturer": data.get("manufacturer", ""),
         "modelNumber": data.get("model_number", ""),
         "quantity": 1,
-        "notes": f"Manual {data.get('manual_number', '')}. Dimensions: {data.get('dimensions', '')}. Capacity: {data.get('capacity', '')}",
+        "notes": _truncate_homebox_field(
+            f"Manual {data.get('manual_number', '')}. Dimensions: {data.get('dimensions', '')}. Capacity: {data.get('capacity', '')}"
+        ),
     }
 
     model = (data.get("model_number") or "").strip()
@@ -1458,7 +1493,11 @@ def create_homebox_entity(data: dict[str, Any], manual_file: Path) -> str:
         if upload_file and upload_file != manual_file and upload_file.exists():
             upload_file.unlink(missing_ok=True)
 
-    return str(res.get("id") or "")
+    entity_id = str(res.get("id") or "")
+    if entity_id and upload_file:
+        _classify_manual_attachment(entity_id, manual_file.name, res)
+
+    return entity_id
 
 
 def ingest_manual(

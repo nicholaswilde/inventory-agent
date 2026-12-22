@@ -161,7 +161,8 @@ def test_ingest_manual_homebox_integration(tmp_path):
     pdf_path.write_bytes(b"%PDF-1.6 dummy")
 
     with patch("scripts.ingest_manual.run_pdf_extraction", return_value=SAMPLE_MANUAL_TEXT), \
-         patch("scripts.ingest_manual.hbctl_client.upsert_item", return_value={"id": "hb-entity-999", "name": "LG Dryer", "action": "created"}) as mock_upsert:
+         patch("scripts.ingest_manual.hbctl_client.upsert_item", return_value={"id": "hb-entity-999", "name": "LG Dryer", "action": "created"}) as mock_upsert, \
+         patch("scripts.ingest_manual.hbctl_client.get_item", return_value={}):
 
         result = ingest_manual(
             source=str(pdf_path),
@@ -701,7 +702,8 @@ def test_create_homebox_entity_matches_partial_model(tmp_path):
          patch(
              "scripts.ingest_manual.hbctl_client.upsert_item",
              return_value={"id": "eeac5cf2-dadd-4ce5-b94c-137c9a01fd8d", "action": "attached"},
-         ) as mock_upsert:
+         ) as mock_upsert, \
+         patch("scripts.ingest_manual.hbctl_client.get_item", return_value={}):
         entity_id = create_homebox_entity(data, dummy_pdf)
         assert entity_id == "eeac5cf2-dadd-4ce5-b94c-137c9a01fd8d"
         mock_upsert.assert_called_once()
@@ -1029,6 +1031,80 @@ Weight: 277g
         assert any("JST-XH" in acc for acc in data["accessories"])
         assert any(err["code"] == "REVERSE POLARITY" for err in data["error_codes"])
         assert any(err["code"] == "CONTROL FAILURE" for err in data["error_codes"])
+
+
+def test_create_homebox_entity_truncates_long_fields(tmp_path):
+    from scripts.ingest_manual import create_homebox_entity
+
+    dummy_pdf = tmp_path / "manual.pdf"
+    dummy_pdf.write_bytes(b"%PDF-1.4 test")
+
+    long_capacity = "Charge Power: Max. 80W; " + ("Spec detail " * 40)
+    data = {
+        "name": "Haisito HB6 Smart Charger",
+        "appliance_type": "Smart Balance Charger",
+        "manufacturer": "Haisito",
+        "model_number": "HB6",
+        "manual_number": "N/A (Multilingual Instruction Manual, 2023)",
+        "dimensions": "133 x 87 x 33 mm",
+        "capacity": long_capacity,
+    }
+
+    with patch("scripts.ingest_manual.hbctl_client.upsert_item", return_value={"id": "ent-1"}) as mock_upsert, \
+         patch("scripts.ingest_manual.hbctl_client.get_item", return_value={}):
+        entity_id = create_homebox_entity(data, dummy_pdf)
+
+    assert entity_id == "ent-1"
+    payload = mock_upsert.call_args.kwargs["from_json"]
+    assert len(payload["description"]) <= 250
+    assert payload["description"].endswith("...")
+    assert len(payload["notes"]) <= 250
+    assert payload["notes"].endswith("...")
+
+
+def test_create_homebox_entity_classifies_manual_attachment(tmp_path):
+    from scripts.ingest_manual import create_homebox_entity
+
+    dummy_pdf = tmp_path / "manual.pdf"
+    dummy_pdf.write_bytes(b"%PDF-1.4 test")
+    data = {
+        "name": "Test Appliance",
+        "appliance_type": "Charger",
+        "manufacturer": "TestCo",
+        "model_number": "T-100",
+    }
+
+    # Case 1: uploaded manual has type="attachment" -> update to "manual"
+    with patch("scripts.ingest_manual.hbctl_client.upsert_item", return_value={"id": "ent-1"}), \
+         patch(
+             "scripts.ingest_manual.hbctl_client.get_item",
+             return_value={
+                 "id": "ent-1",
+                 "attachments": [
+                     {"id": "att-1", "title": "manual.pdf", "type": "attachment"},
+                     {"id": "att-2", "title": "photo.jpg", "type": "photo"},
+                 ],
+             },
+         ), \
+         patch("scripts.ingest_manual.hbctl_client.update_attachment") as mock_update:
+        create_homebox_entity(data, dummy_pdf)
+        mock_update.assert_called_once_with("ent-1", "att-1", attachment_type="manual")
+
+    # Case 2: already classified as "manual" -> no update call
+    with patch("scripts.ingest_manual.hbctl_client.upsert_item", return_value={"id": "ent-1"}), \
+         patch(
+             "scripts.ingest_manual.hbctl_client.get_item",
+             return_value={
+                 "id": "ent-1",
+                 "attachments": [
+                     {"id": "att-1", "title": "manual.pdf", "type": "manual"},
+                 ],
+             },
+         ), \
+         patch("scripts.ingest_manual.hbctl_client.update_attachment") as mock_update:
+        create_homebox_entity(data, dummy_pdf)
+        mock_update.assert_not_called()
+
 
 
 
