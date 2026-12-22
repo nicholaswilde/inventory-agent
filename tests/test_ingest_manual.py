@@ -981,6 +981,57 @@ def test_download_or_copy_manual_url_encoded_local_path(tmp_path):
     assert copied.name == "RoboVac G30.pdf"
 
 
+def test_run_pdf_extraction_falls_back_to_ocr_on_trivial_page_marker(tmp_path):
+    from scripts.ingest_manual import run_pdf_extraction
+
+    pdf = tmp_path / "hb6.pdf"
+    pdf.write_bytes(b"%PDF-1.5 dummy")
+
+    def mock_subp(cmd, *args, **kwargs):
+        if cmd[0] == "lit" and "--no-ocr" in cmd:
+            return MagicMock(returncode=0, stdout="--- Page 1 ---\n  背面\n")
+        if cmd[0] == "lit":
+            return MagicMock(returncode=0, stdout="Haisito HB6 Balance Charger OCR text")
+        return MagicMock(returncode=1, stdout="")
+
+    with patch("subprocess.run", side_effect=mock_subp):
+        assert run_pdf_extraction(pdf) == "Haisito HB6 Balance Charger OCR text"
+
+
+def test_extract_haisito_hb6_smart_charger():
+    clean_sample = """
+Haisito HB6 Balance Charger
+Input Voltage Range: DC 11-18V
+Charge Power Limited: Max. 80W
+Charge Current Range: 0.1-6A
+Discharge Power Limited: Max. 10W
+Dimension: 133x87x33mm
+Weight: 277g
+"""
+    ocr_sample = """
+--- Page 1 ---
+  Mult gual struction Manual
+  BATT TYPE
+  LiPo/Lilo/LiFe  CHK Time
+  Key Boep/Buzzer
+  CAUTION and NOTES
+"""
+    for sample in (clean_sample, ocr_sample):
+        data = extract_appliance_data(sample)
+        assert data["manufacturer"] == "Haisito"
+        assert "Charger" in data["appliance_type"]
+        assert data["name"] == "Haisito HB6 Smart Charger"
+        assert data["model_number"] == "HB6"
+        assert data["dimensions"] == "133 x 87 x 33 mm"
+        assert data["weight"] == "277 g"
+        assert "80W" in data["capacity"]
+        assert "1-6S" in data["capacity"]
+        assert any("JST-XH" in acc for acc in data["accessories"])
+        assert any(err["code"] == "REVERSE POLARITY" for err in data["error_codes"])
+        assert any(err["code"] == "CONTROL FAILURE" for err in data["error_codes"])
+
+
+
 
 
 

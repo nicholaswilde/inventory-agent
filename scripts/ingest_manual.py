@@ -30,10 +30,11 @@ KNOWN_MANUFACTURERS = [
     "Moen", "Kohler", "Delta", "Grohe", "Scotch", "3M", "Weber",
     "Roborock", "Dyson", "Eufy", "Broan", "Schlage", "Sunny Health & Fitness", "Sunny",
     "Star Patio", "ZACHVO", "Chefman", "Google Nest", "Nest", "Honda", "VEVOR",
-    "Force of Nature"
+    "Force of Nature", "Haisito"
 ]
 
 APPLIANCE_TYPES = [
+    "Smart Balance Charger", "Balance Charger", "Smart Charger",
     "Electrolyzer Appliance", "Cleaner & Disinfectant Electrolyzer", "Electrolyzer",
     "Smoke and Carbon Monoxide Alarm", "Smoke and CO Alarm", "Smoke Alarm",
     "Smart Deadbolt Lock", "Smart Deadbolt", "Smart Lock", "Deadbolt",
@@ -191,6 +192,7 @@ def compress_pdf_if_large(pdf_path: Path, max_bytes: int = 9_500_000) -> Path:
 def run_pdf_extraction(pdf_path: Path | str) -> str:
     """Extract text from PDF using lit (direct text first, then built-in OCR fallback), with pdftotext fallback."""
     # 1. lit parse direct text extraction (fast, no OCR)
+    direct_fallback = ""
     try:
         proc = subprocess.run(
             ["lit", "parse", str(pdf_path), "--quiet", "--no-ocr"],
@@ -200,7 +202,10 @@ def run_pdf_extraction(pdf_path: Path | str) -> str:
             check=False,
         )
         if proc.returncode == 0 and proc.stdout.strip():
-            return proc.stdout
+            stripped = re.sub(r"---\s*Page\s+\d+\s*---", "", proc.stdout).strip()
+            if len(stripped) >= 10:
+                return proc.stdout
+            direct_fallback = proc.stdout
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
         pass
 
@@ -232,7 +237,7 @@ def run_pdf_extraction(pdf_path: Path | str) -> str:
     except (FileNotFoundError, subprocess.TimeoutExpired, OSError):
         pass
 
-    return ""
+    return direct_fallback
 
 
 def extract_appliance_data(text: str) -> dict[str, Any]:
@@ -286,6 +291,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
             data["manufacturer"] = "Force of Nature"
         elif re.search(r"\brobovac\b", text[:5000], re.IGNORECASE):
             data["manufacturer"] = "Eufy"
+        elif re.search(r"\bhaisito\b|\bhb6\b|lipo/li[il]o/life.*chk\s*time", text, re.IGNORECASE | re.DOTALL):
+            data["manufacturer"] = "Haisito"
 
     # Appliance type detection
     for app_type in APPLIANCE_TYPES:
@@ -296,6 +303,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
 
     if re.search(r"\belectrolyzer\b", text[:3000], re.IGNORECASE) or "force of nature" in data["manufacturer"].lower():
         data["appliance_type"] = "Electrolyzer Appliance"
+    elif re.search(r"\b(smart\s+balance\s+charger|balance\s+charger|smart\s+charger)\b", text[:3000], re.IGNORECASE) or "haisito" in data["manufacturer"].lower():
+        data["appliance_type"] = "Smart Balance Charger"
     elif re.search(r"\brobovac\b", text[:3000], re.IGNORECASE):
         data["appliance_type"] = "Robotic Vacuum Cleaner"
     elif re.search(r"\b(electric\s+patio\s+heater|patio\s+heater)\b", text[:3000], re.IGNORECASE):
@@ -1256,6 +1265,96 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
                 "code": "Wi-Fi LED: Flashing Blue",
                 "meaning": "Slowly flashing: waiting for connection; rapidly flashing: connecting to router.",
                 "action": "Connect via 2.4GHz (802.11b/g/n) network; 5GHz not supported. Hold Start/Pause + Spot 10s to reset Wi-Fi.",
+            },
+        ]
+
+    if "Haisito" in data["manufacturer"] and re.search(r"\bhb6\b|lipo/li[il]o/life|batt\s*type", text, re.IGNORECASE):
+        data["name"] = "Haisito HB6 Smart Charger"
+        data["appliance_type"] = "Smart Balance Charger"
+        data["model_number"] = "HB6"
+        data["manual_number"] = "N/A (Multilingual Instruction Manual, 2023)"
+        data["capacity"] = (
+            "Charge Power: Max. 80W (0.1-6.0A); Discharge Power: Max. 10W (0.1-2.0A); "
+            "Balance Current: Max. 300mA; Input: DC 11-18V; "
+            "Batteries: LiPo/Li-ion/LiFe 1-6S (LiPo 3.7V/cell, max 4.2V; Li-ion 3.6V/cell, max 4.1V; "
+            "LiFe 3.3V/cell, max 3.8V; LiHV 3.8V/cell, max 4.35V), NiMH/NiCd 1-15 cells (1.2-18.0V), "
+            "Pb (Lead Acid) 2-20V / 1-10 cells (up to 12 cells / 24V); "
+            "Display: 1602 LCD; Controls: 4 buttons (BATT TYPE/STOP, DEC, INC, START/ENTER); 5 data memory slots"
+        )
+        data["dimensions"] = "133 x 87 x 33 mm"
+        data["weight"] = "277 g"
+        if not data["accessories"]:
+            data["accessories"].extend([
+                "DC Input Port (DC 11-18V power supply required; never connect directly to AC power)",
+                "Output Port: 4mm Banana Plug (+/-)",
+                "Balance Lead Sockets: JST-XH Ports (2S-6S)",
+                "Temperature Sensor Port (optional external temperature probe for Temp Cut-Off)",
+                "Charge Modes: Charge, Discharge, Balance Charge, Fast Charge, Storage Charge, NiCd/NiMH Cycle, Data Store/Load (5 profiles)",
+                "User Settings: LiPo/LiIo/LiFe CHK Time (default 10 min); NiMH D.Peak 7mV (5-20mV); NiCd D.Peak 12mV (5-20mV); Waste Time 0-60 min; Safety Timer, Capacity Cut-Off, Input Power Low, Key Beep/Buzzer",
+                "Recommended 1C Charge Current Guide: 250mAh -> 0.25A; 600mAh -> 0.6A; 1100mAh -> 1.1A; 1800mAh -> 1.8A; 2200mAh -> 2.2A; 5000mAh -> 5.0A",
+                "Connection Order: (1) DC power -> (2) Positive/negative output leads -> (3) Battery to charge cable -> (4) Balance port to battery",
+                "Support & Warranty: 1-year warranty (Dongguan Haitan), Tel +86-755-81723747, wgcustomerservice@hotmail.com",
+            ])
+        data["error_codes"] = [
+            {
+                "code": "REVERSE POLARITY",
+                "meaning": "Incorrect polarity connected.",
+                "action": "Disconnect immediately and reconnect positive (+) and negative (-) leads with correct polarity.",
+            },
+            {
+                "code": "CONNECTION BREAK",
+                "meaning": "Battery connection is interrupted.",
+                "action": "Check main output 4mm banana plugs, charge cable, and battery connector for loose or broken connections.",
+            },
+            {
+                "code": "SHORT ERR",
+                "meaning": "Short-circuit of the output termination.",
+                "action": "Disconnect battery and inspect output leads and connectors for short circuits; never allow positive and negative electrodes to touch.",
+            },
+            {
+                "code": "INPUT VOL ERR",
+                "meaning": "Input low/allow voltage protection triggered.",
+                "action": "Verify DC power supply provides stable DC 11-18V and check Low Input VOLT Cutoff in USER SETTING.",
+            },
+            {
+                "code": "VOL SELECT ERR",
+                "meaning": "The voltage of the battery pack has been selected incorrectly.",
+                "action": "Verify battery chemistry and cell count match the selected program before starting.",
+            },
+            {
+                "code": "BREAK DOWN",
+                "meaning": "The charger has malfunctioned for some reason.",
+                "action": "Stop using the charger and seek professional advice or contact support.",
+            },
+            {
+                "code": "BATTERY CHECK LOW VOLTAGE",
+                "meaning": "The voltage is lower than what is set.",
+                "action": "Check the number of cells in the battery pack and verify the pack is not over-discharged.",
+            },
+            {
+                "code": "BATTERY CHECK HIGH VOLTAGE",
+                "meaning": "The voltage is higher than what is set.",
+                "action": "Check the number of cells in the battery pack and verify the selected program voltage.",
+            },
+            {
+                "code": "BATTERY VOLTAGE CELL LOW VOL",
+                "meaning": "Voltage of one cell in the battery pack is too low.",
+                "action": "Check the voltage of each individual cell using the INC key; do not charge dead or damaged cells.",
+            },
+            {
+                "code": "BATTERY VOLTAGE CELL HIGH VOL",
+                "meaning": "Voltage of one cell in the battery pack is too high.",
+                "action": "Check the voltage of each individual cell using the INC key and inspect or balance-charge the pack.",
+            },
+            {
+                "code": "BATTERY VOL ERR CELL CONNECT",
+                "meaning": "Wrong connection of the connector detected.",
+                "action": "Check JST-XH balance port and balance cable connection for misalignment or loose pins.",
+            },
+            {
+                "code": "CONTROL FAILURE",
+                "meaning": "The processor cannot control the feeding current.",
+                "action": "Stop using the charger and have it repaired or contact warranty support.",
             },
         ]
 
