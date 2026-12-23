@@ -1141,6 +1141,38 @@ Additional seasonal disk sets available at www.oxo.com
     assert any("ungreased" in err["action"].lower() for err in data["error_codes"])
 
 
+def test_extract_mueller_multi_chopper_slicer():
+    sample = """
+--- Page 1 ---
+    PRO-SERIES
+    MULTI
+    CHOPPER/
+    SLICER
+Instruction Manual
+      MC-780
+      MSS-780
+--- Page 3 ---
+The MUELLER Multi Chopper/Slicer blades are VERY SHARP.
+--- Page 4 ---
+Large Dicer 1/2" Small Dicer 1/4"
+Safety Holder
+--- Page 11 ---
+Parts are TOP RACK dishwasher safe; keep the temperature below 65°C / 150°F.
+--- Page 12 ---
+support@muellerhome.us
+www.muellerhome.us
+"""
+    data = extract_appliance_data(sample)
+    assert data["manufacturer"] == "Mueller"
+    assert data["appliance_type"] == "Multi Chopper/Slicer"
+    assert data["name"] == "Mueller Pro-Series Multi Chopper/Slicer"
+    assert data["model_number"] == "MC-780 / MSS-780"
+    assert "8 interchangeable" in data["capacity"].lower()
+    assert any("Large Dicer" in acc for acc in data["accessories"])
+    assert any("Safety Holder" in acc for acc in data["accessories"])
+    assert any("150°F" in err["action"] for err in data["error_codes"])
+
+
 
 
 

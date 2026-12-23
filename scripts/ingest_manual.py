@@ -30,10 +30,11 @@ KNOWN_MANUFACTURERS = [
     "Moen", "Kohler", "Delta", "Grohe", "Scotch", "3M", "Weber",
     "Roborock", "Dyson", "Eufy", "Broan", "Schlage", "Sunny Health & Fitness", "Sunny",
     "Star Patio", "ZACHVO", "Chefman", "Google Nest", "Nest", "Honda", "VEVOR",
-    "Force of Nature", "Haisito", "OXO"
+    "Force of Nature", "Haisito", "OXO", "Mueller"
 ]
 
 APPLIANCE_TYPES = [
+    "Multi Chopper/Slicer",
     "Cookie Press",
     "Smart Balance Charger", "Balance Charger", "Smart Charger",
     "Electrolyzer Appliance", "Cleaner & Disinfectant Electrolyzer", "Electrolyzer",
@@ -296,6 +297,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
             data["manufacturer"] = "Haisito"
         elif re.search(r"\boxo\b|www\.oxo\.com", text[:5000], re.IGNORECASE):
             data["manufacturer"] = "OXO"
+        elif re.search(r"\bm[uü]eller\b|\bMC-780\b|\bMSS-780\b", text[:5000], re.IGNORECASE):
+            data["manufacturer"] = "Mueller"
 
     # Appliance type detection
     for app_type in APPLIANCE_TYPES:
@@ -320,6 +323,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
         data["appliance_type"] = "Sedan"
     elif re.search(r"\bcookie\s+press\b", text[:3000], re.IGNORECASE):
         data["appliance_type"] = "Cookie Press"
+    elif re.search(r"multi\s+chopper\s*/\s*slicer", text[:3000], re.IGNORECASE):
+        data["appliance_type"] = "Multi Chopper/Slicer"
 
     # Model detection
     model_match = re.search(
@@ -1404,6 +1409,60 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
                 "code": "Cleaning / Care",
                 "meaning": "Lever/top and plunger are not dishwasher safe.",
                 "action": "Hand wash lever/top and plunger only; clear body, non-slip base, and 12 stainless steel disks are dishwasher safe.",
+            },
+        ]
+
+    if "Mueller" in data["manufacturer"] and re.search(r"multi\s+chopper|\bMC-780\b|\bMSS-780\b", text, re.IGNORECASE):
+        data["name"] = "Mueller Pro-Series Multi Chopper/Slicer"
+        data["appliance_type"] = "Multi Chopper/Slicer"
+        data["model_number"] = "MC-780 / MSS-780"
+        data["manual_number"] = "N/A (Pro-Series Instruction Manual, 12 pages)"
+        data["capacity"] = (
+            "8 interchangeable stainless-steel blades (2 dicers: Large 1/2 in, Small 1/4 in; "
+            "6 slicing/grating blades: 2mm Slicer, Wavy Blade, Julienne, Grater, Coarse Grater, Fine Grater); "
+            "MC-780 plastic food container / MSS-780 stainless steel food container; "
+            "top-rack dishwasher safe (< 65°C / 150°F)"
+        )
+        data["dimensions"] = "Not listed in manual"
+        data["weight"] = "Not listed in manual"
+        if not data["accessories"]:
+            data["accessories"].extend([
+                "Chopping Cover with Removable Pusher & Pusher Lock/Unlock",
+                "Chopper Base with Blade Lock / Blade Unlock Buttons",
+                "Mandolin Base (attaches at 90-degree angle onto Chopper Base hinges)",
+                "Food Container (Model MC-780) / Stainless Steel Food Container (Model MSS-780)",
+                '2 Dicer Blades: Large Dicer 1/2" (potatoes, onions, peppers, tomatoes, cucumbers) & Small Dicer 1/4" (onions, garlic, chili)',
+                "6 Slicing & Grating Blades: Slicer (2mm), Wavy Blade, Julienne, Grater, Coarse Grater, Fine Grater",
+                "Blade Holder (stores slicing/grating blades)",
+                "Safety Holder (food-pin holder for small pieces when slicing/grating)",
+                "Cleaning Forks & Cleaning Brush",
+                "Support & Warranty: 100% satisfaction guarantee, Mueller USA, 2701 Kimball Ave, Pomona, CA 91767, support@muellerhome.us, www.muellerhome.us",
+            ])
+        data["error_codes"] = [
+            {
+                "code": "Blade / Pusher Misalignment",
+                "meaning": "Ingredient is rounded or larger than the blade surface.",
+                "action": "Cut ingredients to create a flat surface (place flat side down) and ensure food is not larger than the blade surface; never use if the Pusher is not properly locked in place.",
+            },
+            {
+                "code": "Blade Won't Release / Lock",
+                "meaning": "Blade lock/unlock button not engaged or nodes misaligned.",
+                "action": "Press the Unlock button to insert/remove dicer blades (align top node with slot, press Blade Lock to secure); for mandolin blades, push nodes into Mandolin Base until they click and lift via the blade removal slot.",
+            },
+            {
+                "code": "Food Stuck in Pusher / Blades",
+                "meaning": "Residue wedged in dicer grid or pusher teeth.",
+                "action": "Wash immediately after use with warm soapy water; use the included Cleaning Fork and Cleaning Brush (pull Pusher lock upward to remove Pusher for cleaning).",
+            },
+            {
+                "code": "Dishwasher / Heat Damage",
+                "meaning": "Excessive wash temperature or oven/flame exposure.",
+                "action": "Top-rack dishwasher safe only below 65°C / 150°F; never place in an oven or near hot surfaces/open flames. Use baking soda or lemon juice for beet/carrot stains.",
+            },
+            {
+                "code": "Blade Safety",
+                "meaning": "Extremely sharp stainless-steel blades.",
+                "action": "Always hold blades by the plastic side edges, lock Base securely to Container before inserting blade, use the Safety Holder for small pieces, and store slicing/grating blades in the Blade Holder out of reach of children.",
             },
         ]
 
