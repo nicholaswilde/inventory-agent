@@ -1173,6 +1173,34 @@ www.muellerhome.us
     assert any("150°F" in err["action"] for err in data["error_codes"])
 
 
+def test_extract_infinity_x1_under_cabinet_lights():
+    sample = """
+--- Page 1 ---
+ITM. / ART. 1938108
+©2021 INFINITY XI LLC
+UNDER-CABINET LIGHTS
+FL1 STANDARD
+HIGH 200 LUMENS 10 h 10 m 30cd
+Web: myproduct.infinityx1.com
+Email: support@infinityx1.com
+--- Page 2 ---
+Charging: 6 hrs to fully charge (USB-C)
+--- Page 9 ---
+LIGHT - ICR 4025180 battery 2200 mAh 3.7V
+REMOTE CONTROL - ICR 4025180 battery 200 mAh 3.7V
+"""
+    data = extract_appliance_data(sample)
+    assert data["manufacturer"] == "Infinity X1"
+    assert data["appliance_type"] == "Under-Cabinet Lights"
+    assert data["name"] == "Infinity X1 Under-Cabinet Lights"
+    assert data["model_number"] == "1938108"
+    assert "200 lumens" in data["capacity"].lower()
+    assert "2200 mah" in data["capacity"].lower()
+    assert any("Remote Control" in acc for acc in data["accessories"])
+    assert any("3M Stickers" in acc for acc in data["accessories"])
+    assert any("15 seconds" in err["action"] for err in data["error_codes"])
+
+
 
 
 

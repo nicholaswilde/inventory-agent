@@ -30,10 +30,11 @@ KNOWN_MANUFACTURERS = [
     "Moen", "Kohler", "Delta", "Grohe", "Scotch", "3M", "Weber",
     "Roborock", "Dyson", "Eufy", "Broan", "Schlage", "Sunny Health & Fitness", "Sunny",
     "Star Patio", "ZACHVO", "Chefman", "Google Nest", "Nest", "Honda", "VEVOR",
-    "Force of Nature", "Haisito", "OXO", "Mueller"
+    "Force of Nature", "Haisito", "OXO", "Mueller", "Infinity X1"
 ]
 
 APPLIANCE_TYPES = [
+    "Under-Cabinet Lights",
     "Multi Chopper/Slicer",
     "Cookie Press",
     "Smart Balance Charger", "Balance Charger", "Smart Charger",
@@ -299,6 +300,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
             data["manufacturer"] = "OXO"
         elif re.search(r"\bm[uü]eller\b|\bMC-780\b|\bMSS-780\b", text[:5000], re.IGNORECASE):
             data["manufacturer"] = "Mueller"
+        elif re.search(r"\binfinity\s+x[1il]\b|\b1938108\b|infinityx1\.com", text[:5000], re.IGNORECASE):
+            data["manufacturer"] = "Infinity X1"
 
     # Appliance type detection
     for app_type in APPLIANCE_TYPES:
@@ -325,6 +328,10 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
         data["appliance_type"] = "Cookie Press"
     elif re.search(r"multi\s+chopper\s*/\s*slicer", text[:3000], re.IGNORECASE):
         data["appliance_type"] = "Multi Chopper/Slicer"
+    elif re.search(r"under[- ]cabinet\s+light|under[- ]cabinet", text[:3000], re.IGNORECASE) or (
+        "infinity x1" in data["manufacturer"].lower() and re.search(r"\b1938108\b|4025180", text, re.IGNORECASE)
+    ):
+        data["appliance_type"] = "Under-Cabinet Lights"
 
     # Model detection
     model_match = re.search(
@@ -1463,6 +1470,67 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
                 "code": "Blade Safety",
                 "meaning": "Extremely sharp stainless-steel blades.",
                 "action": "Always hold blades by the plastic side edges, lock Base securely to Container before inserting blade, use the Safety Holder for small pieces, and store slicing/grating blades in the Blade Holder out of reach of children.",
+            },
+        ]
+
+    if "Infinity X1" in data["manufacturer"] and re.search(r"under[- ]cabinet|\b1938108\b|4025180", text, re.IGNORECASE):
+        data["name"] = "Infinity X1 Under-Cabinet Lights"
+        data["appliance_type"] = "Under-Cabinet Lights"
+        data["model_number"] = "1938108"
+        data["manual_number"] = "ITM. / ART. 1938108 (Rev. MAY 18, 2026, 10 pages)"
+        data["capacity"] = (
+            "FL1 High: 200 lumens, 10 h runtime, 10 m beam distance, 30 cd, 1 m impact resistance; "
+            "built-in non-replaceable Li-Co rechargeable batteries: Light ICR 4025180 2200 mAh 3.7V (6 hrs USB-C charge), "
+            "Remote ICR 4025180 200 mAh 3.7V (USB-C); 3 selectable color temperatures, long-press dimming; "
+            "motion sensor (darkness only, OFF / 5 ft / 10 ft / 20 ft line of sight); "
+            "2 wireless zones (ALL / Zone 1 / Zone 2); indoor use (-20°C to 54°C / -4°F to 129.2°F)"
+        )
+        data["dimensions"] = "Not listed in manual"
+        data["weight"] = "Not listed in manual"
+        if not data["accessories"]:
+            data["accessories"].extend([
+                "3x Under-Cabinet LED Light Bars (magnetic back, USB-C rechargeable, built-in 2200 mAh 3.7V ICR 4025180 Li-Co battery)",
+                "1x Wireless Remote Control (zone switch ALL / 1 / 2, grey link reset button, magnetic back, USB-C rechargeable, built-in 200 mAh 3.7V ICR 4025180 Li-Co battery)",
+                "USB-C Charging Cables (packed in base of box)",
+                "Metal Mounting Plates & 3M Stickers (2 small metal plates per light bar + 1 small circular metal plate for remote)",
+                "Common Uses: Under-Cabinet, Bookshelves, Closets, Baseboard (indoor use only; FCC Part 15 Class B / CAN ICES-005 (B))",
+                "Support: Infinity X1 LLC, 3525 Del Mar Heights Rd, Suite 867, San Diego, CA 92130, USA | 1-800-942-1666 (M-F 8AM-5PM PT) | myproduct.infinityx1.com | support@infinityx1.com",
+            ])
+        data["error_codes"] = [
+            {
+                "code": "Flashing Red (Charging)",
+                "meaning": "Light bar is charging via USB-C.",
+                "action": "Allow up to 6 hours for full charge until power indicator turns Solid Green (remote indicator is red while charging and green when fully charged).",
+            },
+            {
+                "code": "Red Indicator (5 s) / White Light Blinks 2x",
+                "meaning": "Low battery alert (battery <= 10%) when unplugged, triggered by motion, or turned on via remote.",
+                "action": "Recharge via USB-C (6 hrs for full charge); use lower brightness via long-press dimming to extend battery life. (Unplugged Green for 5 s = battery > 10%.)",
+            },
+            {
+                "code": "Motion Sensor Not Triggering",
+                "meaning": "Ambient light is too bright, MOTION switch is OFF, or subject is outside line-of-sight range.",
+                "action": "Motion sensor activates only in darkness and turns off automatically after inactivity; set MOTION switch to 5', 10' (factory preset), or 20' line of sight.",
+            },
+            {
+                "code": "Remote Not Controlling Lights",
+                "meaning": "REMOTE switch on light is OFF, zone mismatch, or remote battery is depleted.",
+                "action": "Set REMOTE switch on each light to ON, match back-of-remote zone switch (ALL / 1 / 2) to light Zone (Zone 1 factory preset or Zone 2), and recharge remote via USB-C.",
+            },
+            {
+                "code": "Wireless Linking Factory Reset",
+                "meaning": "Reset wireless preset codes across lights and remote.",
+                "action": "Set each light's Zone switch to OFF and hold the power button on each light for 15 seconds until the light flashes 3x quickly; set remote to ALL and hold the grey link reset button for 15 seconds until the blue perimeter light flashes 3x quickly.",
+            },
+            {
+                "code": "Create New Single Zone Set",
+                "meaning": "Pair lights and remote onto a new unique Zone 1 or Zone 2 wireless code.",
+                "action": "Select Zone 1 or Zone 2 on each light and remote, then hold the power button for 5 seconds on all devices within 30 seconds; lights dim and one flashes during pairing until all lights are linked.",
+            },
+            {
+                "code": "Optical & Battery Safety",
+                "meaning": "Possible hazardous optical radiation and built-in non-replaceable lithium-cobalt battery.",
+                "action": "Do not stare into luminaire closer than 1.5 m / 4.9 ft; charge fully before first use; do not disassemble or expose to rain/damp areas or fire; recycle at a designated battery facility.",
             },
         ]
 
