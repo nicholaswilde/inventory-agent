@@ -1268,3 +1268,35 @@ www.kleintools.com
     assert any("Red Tip LED" in err["code"] for err in data["error_codes"])
 
 
+def test_extract_roborock_q7_l5():
+    sample = """
+--- Page 1 ---
+Roborock Q7 Series
+Robotic Vacuum Cleaner User Manual
+--- Page 4 ---
+only use with roborock AED08HRR or SPCDZ03RR (use with roborock BLJ18WD200080P-V)
+14.4 V/3200 mAh (TYP) lithium-ion battery.
+--- Page 10 ---
+Model: RRA0TAC
+Battery: 14.4V/3200mAh (TYP)
+Charging Dock Model: SPCDZ03RR
+Power Supply Model: BLJ18WD200080P-V
+"""
+    data = extract_appliance_data(sample)
+    assert data["manufacturer"] == "Roborock"
+    assert data["appliance_type"] == "Robotic Vacuum Cleaner"
+    assert data["name"] == "Roborock Q7 L5"
+    assert data["model_number"] == "Q7 L5 / RRA0TAC"
+    assert "3200mah" in data["capacity"].lower()
+    assert "2.4 ghz" in data["capacity"].lower()
+    assert "spcdz03rr" in data["capacity"].lower()
+    assert any("Washable Filter" in acc for acc in data["accessories"])
+    assert any("Mop Cloth" in acc for acc in data["accessories"])
+    assert any("SPCDZ03RR" in acc for acc in data["accessories"])
+    assert not any("Disposable Auto-Empty Dust Bag" in acc for acc in data["accessories"])
+    assert any("Flashing Red" in err["code"] for err in data["error_codes"])
+    assert any("Reset WiFi" in err["code"] and "3 seconds" in err["action"] for err in data["error_codes"])
+    assert any("Factory Reset" in err["code"] and "Dock" in err["action"] and "5 seconds" in err["action"] for err in data["error_codes"])
+
+
+

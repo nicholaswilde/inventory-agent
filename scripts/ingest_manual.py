@@ -398,9 +398,12 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
             data["manual_number"] = w_man.group(1)
 
     if "Roborock" in data["manufacturer"]:
-        r_model = re.search(r"Roborock\s+([A-Za-z0-9]+(?:\s+(?:Max|Plus|\+))*[+]?)", text[:2000], re.IGNORECASE)
-        if r_model:
-            data["model_number"] = r_model.group(1).strip()
+        if re.search(r"\bRRA0TAC\b|\bSPCDZ03RR\b|\bQ7\s*L5\b", text, re.IGNORECASE):
+            data["model_number"] = "Q7 L5 / RRA0TAC"
+        else:
+            r_model = re.search(r"Roborock\s+([A-Za-z0-9]+(?:\s+(?:Max|Plus|\+))*[+]?)", text[:2000], re.IGNORECASE)
+            if r_model:
+                data["model_number"] = r_model.group(1).strip()
 
     if "Dyson" in data["manufacturer"]:
         if re.search(r"S\s*V\s*1\s*2", text[:4000], re.I):
@@ -767,7 +770,9 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
                 "Weber Connect Smart Grilling Hub Probe",
             ])
 
-    if "Roborock" in data["manufacturer"]:
+    if "Roborock" in data["manufacturer"] and not re.search(
+        r"\bRRA0TAC\b|\bSPCDZ03RR\b|\bQ7\s*L5\b", text, re.IGNORECASE
+    ):
         for m in re.finditer(r"\b(Error\s+\d+)[ \t]*[:\-—][ \t]*([^\n]+)", text, re.IGNORECASE):
             err_code = m.group(1).title()
             err_desc = m.group(2).strip()
@@ -1667,6 +1672,77 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
                 "code": "No Indication / False Negative Risks",
                 "meaning": "Will not detect DC voltage, shielded wire, or ungrounded operator; may miss voltage through gloves, grounded metal conduit, >0.25\" (6 mm) distance, or non-sine-wave / outside 50–500 Hz.",
                 "action": "Hold tester body with bare hand while grounded, hold tip steady within 0.25\" (6 mm) of source, verify on a known live circuit before and after use, and never assume neutral or ground wires are de-energized.",
+            },
+        ]
+
+    if "Roborock" in data["manufacturer"] and re.search(
+        r"\bRRA0TAC\b|\bSPCDZ03RR\b|\bQ7\s*L5\b", text, re.IGNORECASE
+    ):
+        data["name"] = "Roborock Q7 L5"
+        data["appliance_type"] = "Robotic Vacuum Cleaner"
+        data["model_number"] = "Q7 L5 / RRA0TAC"
+        data["manual_number"] = "Roborock Q7 Series User Manual (RRA0TAC, 12 pages EN)"
+        data["capacity"] = (
+            "14.4V / 3200mAh (TYP) Li-ion battery, rated input 20VDC 0.8A; "
+            "Charging Dock SPCDZ03RR (also compatible with AED08HRR), Power Supply BLJ18WD200080P-V/S/B "
+            "(100-240VAC 50/60Hz 0.8A -> 20VDC 0.8A); LiDAR navigation; Dustbin & Water Tank Combo Unit + Mop Module; "
+            "2.4 GHz WiFi only (Roborock app); operating temp 4–40°C (39–104°F); "
+            "dock clearance >= 0.5 m (1.6 ft) sides / 1.5 m (4.9 ft) front; default DND 22:00–08:00; "
+            "sleep after 10 min paused, auto shutdown after 12 h sleep; recharge every 3 months in storage"
+        )
+        data["dimensions"] = "Not listed in manual"
+        data["weight"] = "Not listed in manual"
+        if not data["accessories"]:
+            data["accessories"].extend([
+                "Main Brush & Main Brush Cover (clean every 2 weeks; replace every 6–12 months; air-dry away from direct sunlight)",
+                "Side Brush (clean monthly; replace every 3–6 months; secured by screw)",
+                "Washable Filter & Filter Holder (clean every 2 weeks; replace every 6–12 months; dry >= 24 hours before reinstalling; do not touch surface with hands/brushes)",
+                "Dustbin and Water Tank Combo Unit (cold tap water only; no disinfectant; do not rinse/immerse combo unit; empty water tank after mopping)",
+                "Mop Module: Mop Cloth Mount & Mop Cloth (vacuum 3x before first mop; dampen & wring before use; clean after each use; replace every 3–6 months)",
+                "Charging Dock (SPCDZ03RR / AED08HRR), Moisture-Proof Mat (use on wooden floors), Power Adapter (BLJ18WD200080P-V / -S / -B)",
+                "Sensors & Wheels: LiDAR Sensor, Bumper, Dock Locator, Cliff Sensors, Omnidirectional Wheel, Main Wheels, Charging Contacts (wipe with soft dry cloth; no chemicals)",
+                "Compliance & Info: Beijing Roborock Technology Co., Ltd. (EU Directive 2014/53/EU, radio equipment RRA0TAC) | https://global.roborock.com/pages/compliance",
+            ])
+        data["error_codes"] = [
+            {
+                "code": "Flashing Red LED (Error)",
+                "meaning": "Robot error occurred; app shows pop-up notification and voice alert may sound (sleeps after 10 min if unresolved).",
+                "action": "Check Roborock app alert, clear obstructions/sensors, or restart robot; note that manually placing a malfunctioning robot on the dock ends the current cleanup.",
+            },
+            {
+                "code": "Power Indicator LED States",
+                "meaning": "Steady white = ready/cleaning/docking/mapping; Breathing white = starting/charging (>20%); Flashing white slow = waiting WiFi; Flashing white fast = updating/connecting; Steady red = battery <20%; Breathing red = charging (<20%).",
+                "action": "Keep robot docked when idle; scheduled cleanings require >20% battery and robot cannot be turned off while charging.",
+            },
+            {
+                "code": "Reset WiFi / Unable to Connect",
+                "meaning": "WiFi disabled, router/password changed, or poor signal (only 2.4 GHz WiFi is supported).",
+                "action": "Turn robot on, press and hold Power/Clean + Dock simultaneously for 3 seconds until 'Entering network configuration mode' plays and LED flashes white slowly, then add in Roborock app. Wait 5 min after reset without connecting to disable WiFi.",
+            },
+            {
+                "code": "Factory Reset / Abnormal Behavior",
+                "meaning": "Robot unresponsive, cannot turn off, or behaves abnormally.",
+                "action": "With robot powered on, press and hold Dock for 5 seconds; after the voice message, press and hold Dock for 5 seconds again to restart and restore factory settings (clears WiFi & schedules).",
+            },
+            {
+                "code": "Low Power Mode",
+                "meaning": "Reduce standby power consumption while docked.",
+                "action": "While docked, press and hold Power/Clean for 10 seconds to activate Low Power mode; press Power/Clean until LED brightens to deactivate.",
+            },
+            {
+                "code": "Unable to Power On or Charge / Slow Charging",
+                "meaning": "Battery depleted, dock unplugged, dirty contacts, or ambient temperature outside 4–40°C (39–104°F).",
+                "action": "Verify both ends of power adapter, wipe dock and robot charging contacts with a soft dry cloth, and operate within 4–40°C (charging slows automatically at high/low temps).",
+            },
+            {
+                "code": "Unable to Return to Dock / Does Not Resume",
+                "meaning": "Obstacles/direct sunlight blocking dock beacon, robot moved manually (regenerates map), DND mode active (22:00–08:00), or sent to dock manually.",
+                "action": "Ensure >= 0.5 m (1.6 ft) side and 1.5 m (4.9 ft) front dock clearance away from direct sunlight; start from dock; disable DND if auto top-up resume is needed.",
+            },
+            {
+                "code": "Noise / Poor Cleaning / Missed Spots / Little Water",
+                "meaning": "Jammed main/side brush or omnidirectional wheel, full dustbin or clogged filter, dirty cliff sensors, or empty water tank / low app water flow.",
+                "action": "Turn off robot and clean brushes/wheels (pry omnidirectional wheel axle with small screwdriver), empty dustbin, rinse & 24h-dry washable filter, wipe cliff sensors dry, refill tank with cold tap water, and raise water flow in app.",
             },
         ]
 
