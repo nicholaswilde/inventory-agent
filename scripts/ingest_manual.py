@@ -30,10 +30,11 @@ KNOWN_MANUFACTURERS = [
     "Moen", "Kohler", "Delta", "Grohe", "Scotch", "3M", "Weber",
     "Roborock", "Dyson", "Eufy", "Broan", "Schlage", "Sunny Health & Fitness", "Sunny",
     "Star Patio", "ZACHVO", "Chefman", "Google Nest", "Nest", "Honda", "VEVOR",
-    "Force of Nature", "Haisito", "OXO", "Mueller", "Infinity X1", "M5Stack"
+    "Force of Nature", "Haisito", "OXO", "Mueller", "Infinity X1", "M5Stack", "Klein Tools"
 ]
 
 APPLIANCE_TYPES = [
+    "Non-Contact Voltage Tester",
     "Programmable Card Computer", "Cardputer-Adv",
     "Under-Cabinet Lights",
     "Multi Chopper/Slicer",
@@ -310,6 +311,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
             re.IGNORECASE | re.DOTALL,
         ):
             data["manufacturer"] = "M5Stack"
+        elif re.search(r"\bklein\s+tools\b|\bNCVT[- ]?3P\b|kleintools\.com", text, re.IGNORECASE):
+            data["manufacturer"] = "Klein Tools"
 
     # Appliance type detection
     for app_type in APPLIANCE_TYPES:
@@ -345,6 +348,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
         and re.search(r"cardputer|K132[- ]Adv|(?=.*STAMP-S3)(?=.*TCA8418RTWR)", text, re.IGNORECASE | re.DOTALL)
     ):
         data["appliance_type"] = "Programmable Card Computer"
+    elif re.search(r"non-contact\s+voltage\s+tester|\bNCVT[- ]?3P\b", text, re.IGNORECASE):
+        data["appliance_type"] = "Non-Contact Voltage Tester"
 
     # Model detection
     model_match = re.search(
@@ -1606,6 +1611,62 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
                 "code": "Battery Capacity Revision",
                 "meaning": "Hardware updated on 2026-07-13 from 1750 mAh to 1500 mAh.",
                 "action": "Account for 1500 mAh capacity on post-2026-07-13 units when estimating battery life or reading battery voltage via ADC on G10.",
+            },
+        ]
+
+    if "Klein Tools" in data["manufacturer"] and re.search(r"\bNCVT[- ]?3P\b", text, re.IGNORECASE):
+        data["name"] = "Klein Tools NCVT-3P Non-Contact Voltage Tester"
+        data["appliance_type"] = "Non-Contact Voltage Tester"
+        data["model_number"] = "NCVT-3P"
+        data["manual_number"] = "NCVT-3P WEB MANUAL (4 pages, EN/ES/FR; Intertek ETL 5001748)"
+        data["capacity"] = (
+            "Dual-range AC voltage detection: Mode 1 (70 to 1000V AC, Red Power-On LED), "
+            "Mode 2 (12 to 1000V AC, Blue Power-On LED); 50 to 500 Hz; independent LED flashlight "
+            "(20 min auto-off); NCV auto power-off after 4 min inactivity; CAT IV 1000V AC, IP67, "
+            "6.6 ft. (2 m) drop protection, Pollution Degree 2; 2x AAA 1.5V alkaline batteries; "
+            "14° to 122°F (-10° to 50°C), <95% RH non-condensing, altitude up to 6562 ft. (2000 m); "
+            "UL 61010-1/61010-2-030, CSA C22.2 No. 61010-1/61010-2-030, EN61010/EN61326"
+        )
+        data["dimensions"] = '6.0" x 0.96" x 1.16" (152 x 24 x 29 mm)'
+        data["weight"] = "2.5 oz. (72 g) including batteries"
+        if not data["accessories"]:
+            data["accessories"].extend([
+                "1. NCV Power On/Off Button (short press ON or toggle Mode 1 / Mode 2; press & hold OFF; hold >2s from OFF for Silent Mode)",
+                "2. Flashlight Power On/Off Button (operates independently of NCVT; 20 min auto-off)",
+                "3–6. Power On/Mode LEDs (Red = Mode 1, Blue = Mode 2), Voltage Detection LEDs in Tip, Non-Contact Tip, LED Flashlight",
+                "7–10. Pocket Clip, O-ring Seal (tighten Battery Cap snugly for IP67 seal), Battery Cap, 2x AAA 1.5V Alkaline Batteries (included); no user-serviceable parts",
+                "Customer Service: Klein Tools, Inc., 450 Bond Street, Lincolnshire, IL 60069 | 1-800-553-4676 | customerservice@kleintools.com | www.kleintools.com",
+            ])
+        data["error_codes"] = [
+            {
+                "code": "Green Tip LED (No Beep)",
+                "meaning": "Self-test passed; tester powered ON with no AC voltage detected.",
+                "action": "Verify operation on a known live circuit before and after each use; do not use unless one Power-On LED and green tip LED illuminate.",
+            },
+            {
+                "code": "Blue Tip LED Blinking + Pulsing Beep",
+                "meaning": "Mode 2 (Blue Power-On LED) detects 12 to 70V AC.",
+                "action": "Treat circuit as live (use caution above 25V AC); switch to Mode 1 when testing expected voltages >70V AC to reduce sensitivity to electrical noise.",
+            },
+            {
+                "code": "Red Tip LED Solid + Continuous Beep",
+                "meaning": "Mode 1 or Mode 2 detects >70 to 1000V AC.",
+                "action": "Hazardous live AC voltage present; avoid contact, never apply to uninsulated hazardous live conductors, and never exceed 1000V AC rating.",
+            },
+            {
+                "code": "Blinking Red Power-On LED (Low Battery)",
+                "meaning": "Low battery at power-on; flashlight is automatically disabled to preserve voltage detection.",
+                "action": "Unscrew battery cap, install 2x fresh AAA 1.5V alkaline batteries with proper polarity, and tighten cap snugly against the O-ring seal to maintain IP67 protection.",
+            },
+            {
+                "code": "Silent Operation",
+                "meaning": "Voltage detection without audible beeps.",
+                "action": "From powered-OFF state, press and hold NCV Power button for >2 seconds to power on in silent mode (repeat each time silent operation is desired).",
+            },
+            {
+                "code": "No Indication / False Negative Risks",
+                "meaning": "Will not detect DC voltage, shielded wire, or ungrounded operator; may miss voltage through gloves, grounded metal conduit, >0.25\" (6 mm) distance, or non-sine-wave / outside 50–500 Hz.",
+                "action": "Hold tester body with bare hand while grounded, hold tip steady within 0.25\" (6 mm) of source, verify on a known live circuit before and after use, and never assume neutral or ground wires are de-energized.",
             },
         ]
 

@@ -1233,3 +1233,38 @@ Programmable card-sized computer powered by the Stamp-S3A core module (ESP32-S3F
         assert any("RGB LED" in err["code"] and "GPIO38" in err["action"] for err in data["error_codes"])
         assert any("Charging" in err["code"] and "ON" in err["action"] for err in data["error_codes"])
 
+
+def test_extract_klein_tools_ncvt3p():
+    sample = """
+--- Page 1 ---
+INSTRUCTIONS - dual-range Non-Contact Voltage Tester with Flashlight NCVT-3P
+IP67  CAT IV 1000V
+--- Page 2 ---
+""" + (" " * 5200) + """
+KLEIN TOOLS, INC.
+The Klein Tools NCVT-3P is a dual-range non-contact voltage tester (NCVT) with flashlight.
+Mode 1: 70 to 1000V AC
+Mode 2: 12 to 1000V AC
+Dimensions: 6.0" x 0.96" x 1.16" (152 x 24 x 29 mm)
+Weight: 2.5 oz. (72 g) including batteries
+www.kleintools.com
+"""
+    data = extract_appliance_data(sample)
+    assert data["manufacturer"] == "Klein Tools"
+    assert data["appliance_type"] == "Non-Contact Voltage Tester"
+    assert data["name"] == "Klein Tools NCVT-3P Non-Contact Voltage Tester"
+    assert data["model_number"] == "NCVT-3P"
+    assert "70" in data["capacity"].lower()
+    assert "12" in data["capacity"].lower()
+    assert "cat iv 1000v" in data["capacity"].lower()
+    assert "ip67" in data["capacity"].lower()
+    assert "152 x 24 x 29 mm" in data["dimensions"]
+    assert "72 g" in data["weight"]
+    assert any("AAA" in acc for acc in data["accessories"])
+    assert any("O-ring" in acc for acc in data["accessories"])
+    assert any("www.kleintools.com" in acc for acc in data["accessories"])
+    assert any("Blinking Red" in err["code"] and "flashlight" in err["meaning"].lower() for err in data["error_codes"])
+    assert any("Silent Operation" in err["code"] for err in data["error_codes"])
+    assert any("Red Tip LED" in err["code"] for err in data["error_codes"])
+
+
