@@ -1201,8 +1201,35 @@ REMOTE CONTROL - ICR 4025180 battery 200 mAh 3.7V
     assert any("15 seconds" in err["action"] for err in data["error_codes"])
 
 
-
-
-
-
+def test_extract_m5stack_cardputer_adv():
+    schematic_sample = """
+--- Page 1 ---
+COU1 TP4057 SY7088 SY8089
+--- Page 2 ---
+STAMP-S3-DIP-1.27
+TCA8418RTWR
+--- Page 3 ---
+BMI270 NS4150B ES8311
+"""
+    docs_sample = """
+M5Stack Cardputer-Adv
+SKU:K132-Adv
+Programmable card-sized computer powered by the Stamp-S3A core module (ESP32-S3FN8).
+"""
+    for sample in (schematic_sample, docs_sample):
+        data = extract_appliance_data(sample)
+        assert data["manufacturer"] == "M5Stack"
+        assert data["appliance_type"] == "Programmable Card Computer"
+        assert data["name"] == "M5Stack Cardputer-Adv"
+        assert data["model_number"] == "K132-Adv"
+        assert "esp32-s3fn8" in data["capacity"].lower()
+        assert "1500 mah" in data["capacity"].lower()
+        assert "84.0 x 54.0 x 19.6 mm" in data["dimensions"]
+        assert "81.0 g" in data["weight"]
+        assert any("Stamp-S3A" in acc for acc in data["accessories"])
+        assert any("TCA8418RTWR" in acc for acc in data["accessories"])
+        assert any("https://docs.m5stack.com/en/core/Cardputer-Adv" in acc for acc in data["accessories"])
+        assert any("Download Mode" in err["code"] and "G0" in err["action"] for err in data["error_codes"])
+        assert any("RGB LED" in err["code"] and "GPIO38" in err["action"] for err in data["error_codes"])
+        assert any("Charging" in err["code"] and "ON" in err["action"] for err in data["error_codes"])
 
