@@ -30,10 +30,11 @@ KNOWN_MANUFACTURERS = [
     "Moen", "Kohler", "Delta", "Grohe", "Scotch", "3M", "Weber",
     "Roborock", "Dyson", "Eufy", "Broan", "Schlage", "Sunny Health & Fitness", "Sunny",
     "Star Patio", "ZACHVO", "Chefman", "Google Nest", "Nest", "Honda", "VEVOR",
-    "Force of Nature", "Haisito", "OXO", "Mueller", "Infinity X1", "M5Stack", "Klein Tools"
+    "Force of Nature", "Haisito", "OXO", "Mueller", "Infinity X1", "M5Stack", "Klein Tools", "Learning Resources"
 ]
 
 APPLIANCE_TYPES = [
+    "Coding Robot",
     "Non-Contact Voltage Tester",
     "Programmable Card Computer", "Cardputer-Adv",
     "Under-Cabinet Lights",
@@ -313,6 +314,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
             data["manufacturer"] = "M5Stack"
         elif re.search(r"\bklein\s+tools\b|\bNCVT[- ]?3P\b|kleintools\.com", text, re.IGNORECASE):
             data["manufacturer"] = "Klein Tools"
+        elif re.search(r"\blearning\s+resources\b|\bbotley\b", text, re.IGNORECASE):
+            data["manufacturer"] = "Learning Resources"
 
     # Appliance type detection
     for app_type in APPLIANCE_TYPES:
@@ -350,6 +353,8 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
         data["appliance_type"] = "Programmable Card Computer"
     elif re.search(r"non-contact\s+voltage\s+tester|\bNCVT[- ]?3P\b", text, re.IGNORECASE):
         data["appliance_type"] = "Non-Contact Voltage Tester"
+    elif re.search(r"coding\s+robot|\bbotley\b", text, re.IGNORECASE):
+        data["appliance_type"] = "Coding Robot"
 
     # Model detection
     model_match = re.search(
@@ -1743,6 +1748,55 @@ def extract_appliance_data(text: str) -> dict[str, Any]:
                 "code": "Noise / Poor Cleaning / Missed Spots / Little Water",
                 "meaning": "Jammed main/side brush or omnidirectional wheel, full dustbin or clogged filter, dirty cliff sensors, or empty water tank / low app water flow.",
                 "action": "Turn off robot and clean brushes/wheels (pry omnidirectional wheel axle with small screwdriver), empty dustbin, rinse & 24h-dry washable filter, wipe cliff sensors dry, refill tank with cold tap water, and raise water flow in app.",
+            },
+        ]
+
+    if "Learning Resources" in data["manufacturer"] and re.search(r"\bbotley\b", text, re.IGNORECASE):
+        data["name"] = "Learning Resources Botley the Coding Robot"
+        data["appliance_type"] = "Coding Robot"
+        data["model_number"] = "Botley"
+        data["manual_number"] = "Botley-Instructions.pdf (STEAM Resource Info. Pages for Kits, 10 pages)"
+        data["capacity"] = (
+            "Screen-free coding robot for ages 5+; 2 programming modes: CODE (IR Remote Programmer, "
+            "up to 80-step sequences, approx. 8\" per step forward/reverse, 90° left/right turns, "
+            "Loop, Object Detection) and LINE FOLLOWING (bottom optical sensor follows 4–10 mm solid "
+            "black line on white); IR transmit range up to 10 ft in ordinary room lighting; "
+            "3 sound settings (High, Low, Off); works best on hard flat surfaces"
+        )
+        data["dimensions"] = 'Not listed in manual (approx. 8" travel per step)'
+        data["weight"] = "Not listed in manual"
+        if not data["accessories"]:
+            data["accessories"].extend([
+                "Botley Robot: bottom 3-position power switch (OFF / CODE / LINE), top center STOP / Start Line-Following button, top step-indicator lights, object-detection eyes, bottom optical line-following sensor",
+                "Remote Programmer (9 buttons): TRANSMIT, FORWARD (~8\" / 1 step), REVERSE (1 step), TURN LEFT (90°), TURN RIGHT (90°), OBJECT DETECTION, LOOP, CLEAR, SOUND (High / Low / Off)",
+                "Color-Coordinated Coding Cards (match Remote Programmer button colors; line up horizontally to track steps)",
+                "Double-Sided Line-Following Puzzle Tiles (connect black-line side face-up; custom paths require 4–10 mm solid black marker on white paper)",
+            ])
+        data["error_codes"] = [
+            {
+                "code": "Negative Sound After TRANSMIT",
+                "meaning": "Program failed to transmit to Botley (steps remain in Remote Programmer memory until CLEAR is pressed).",
+                "action": "Press TRANSMIT again without re-entering steps; verify bottom POWER switch is in CODE position, point Remote Programmer directly at Botley within 10 ft, move closer, and reduce bright ambient light.",
+            },
+            {
+                "code": "Step Limit Sound (80-Step Max)",
+                "meaning": "Programmed sequence exceeded the 80-step maximum.",
+                "action": "Press CLEAR to erase saved steps and shorten the program to <= 80 steps (use LOOP for repeated patterns).",
+            },
+            {
+                "code": "Spins Around in LINE Mode",
+                "meaning": "Bottom optical sensor is not positioned directly over the black line.",
+                "action": "Slide bottom switch to LINE, place sensor directly on the black line, press top center button, and nudge Botley closer until he says 'Ah-ha' upon locking onto the line.",
+            },
+            {
+                "code": "Erratic Path in LINE Mode",
+                "meaning": "Disconnected puzzle tiles, wrong line width, or dark floor patterns/color changes near the line.",
+                "action": "Ensure puzzle tile black lines connect cleanly; for hand-drawn paths use a solid black marker 4–10 mm wide on plain white paper with no nearby dark patterns or color changes.",
+            },
+            {
+                "code": "Adding Steps / Emergency Stop",
+                "meaning": "Need to append steps to an existing sequence or stop Botley mid-run.",
+                "action": "After Botley finishes, enter more steps and press TRANSMIT to replay from start plus new steps (press CLEAR first to start fresh); press top center button anytime to STOP (or pick Botley up in LINE mode).",
             },
         ]
 

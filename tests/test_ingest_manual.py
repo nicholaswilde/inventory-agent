@@ -1299,4 +1299,36 @@ Power Supply Model: BLJ18WD200080P-V
     assert any("Factory Reset" in err["code"] and "Dock" in err["action"] and "5 seconds" in err["action"] for err in data["error_codes"])
 
 
+def test_extract_learning_resources_botley():
+    sample = """
+--- Page 1 ---
+Botley the Robot
+--- Page 2 ---
+Botley is a screen-free coding toy for children aged 5+
+There are two programming modes: Line Following and Coding
+--- Page 3 ---
+Using the Remote Programmer
+--- Page 4 ---
+Turning Botley ON: slide the switch to either CODE or LINE FOLLOWING modes.
+--- Page 6 ---
+Botley can perform sequences of up to 80 steps!
+--- Page 9 ---
+Hand-drawn lines must be between 4mm and 10mm wide and solid black against white.
+"""
+    data = extract_appliance_data(sample)
+    assert data["manufacturer"] == "Learning Resources"
+    assert data["appliance_type"] == "Coding Robot"
+    assert data["name"] == "Learning Resources Botley the Coding Robot"
+    assert data["model_number"] == "Botley"
+    assert "80-step" in data["capacity"].lower()
+    assert "line following" in data["capacity"].lower()
+    assert any("Remote Programmer" in acc for acc in data["accessories"])
+    assert any("Coding Cards" in acc for acc in data["accessories"])
+    assert any("Puzzle Tiles" in acc for acc in data["accessories"])
+    assert any("TRANSMIT" in err["code"] for err in data["error_codes"])
+    assert any("80-Step" in err["code"] for err in data["error_codes"])
+    assert any("LINE Mode" in err["code"] for err in data["error_codes"])
+
+
+
 
